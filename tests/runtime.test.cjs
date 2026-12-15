@@ -4,15 +4,17 @@ class Node{
  get textContent(){return this._text+this.children.map(n=>n.textContent||'').join('')}set textContent(v){this._text=String(v);this.children=[]}
  append(...x){x.forEach(n=>{n.parentElement=this;this.children.push(n)})}replaceChildren(...x){this.children=[];this._text='';this.append(...x)}remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(n=>n!==this)}
  setAttribute(k,v){this.attrs[k]=v}addEventListener(k,fn){(this.listeners[k]??=[]).push(fn)}removeEventListener(k,fn){this.listeners[k]=(this.listeners[k]||[]).filter(f=>f!==fn)}dispatch(k,e={}){(this.listeners[k]||[]).slice().forEach(fn=>fn({target:this,preventDefault(){},stopPropagation(){},...e}))}setPointerCapture(){}focus(){}click(){this.onclick?.()}
+ setRangeText(value,start,end){this.value=this.value.slice(0,start)+value+this.value.slice(end);this.selectionStart=this.selectionEnd=start+value.length}
+ dispatchEvent(e){this.dispatch(e.type,e)}
  getBoundingClientRect(){return {left:0,top:0,right:1200,bottom:675,width:1200,height:675}}querySelectorAll(s){return all(this).filter(n=>s.startsWith('.')?n.className.split(' ').includes(s.slice(1)):n.tagName===s)}querySelector(s){return this.querySelectorAll(s)[0]||null}
 }
 const all=n=>[n,...n.children.flatMap(all)];
 function harness(editing=false,mode='TITLE',fullEditor=false){
  const nodes={'#root':new Node('div')};for(const id of ['settings','tabs','toast','code','size','screenLabel','game','test','save','load','import','download','optimize','copy','preview','undo','redo','issues'])nodes['#'+id]=new Node(id==='game'?'iframe':'div');for(const tag of ['aside','main','.frame'])nodes[tag]=new Node('div');nodes['#game'].contentWindow={};
  const speech=[],posts=[],stats={tones:0,audios:[],observers:[],events:{}},window={innerWidth:1200,addEventListener(name,fn){(stats.events[name]??=[]).push(fn)},removeEventListener(name,fn){stats.events[name]=(stats.events[name]||[]).filter(f=>f!==fn)},ResizeObserver:class{constructor(fn){this.fn=fn;this.targets=[];stats.observers.push(this)}observe(n){this.targets.push(n)}disconnect(){this.targets=[]}},speechSynthesis:{cancel(){},getVoices(){return [{lang:'ru-RU',voiceURI:'ru-test',name:'Russian',localService:true}]},speak(s){speech.push(s.text)}},SpeechSynthesisUtterance:class{constructor(text){this.text=text}},AudioContext:class{constructor(){this.currentTime=0;this.destination={}}resume(){return Promise.resolve()}close(){}createOscillator(){stats.tones++;return {frequency:{},connect(){},start(){},stop(){}}}createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}}};
- const document={querySelector:s=>nodes[s]||nodes['#root'].querySelector(s),createElement:t=>new Node(t),body:new Node('body'),documentElement:new Node('html')};
- const ctx={document,window,console,location:{origin:'https://example.com'},parent:{postMessage:d=>posts.push(JSON.parse(JSON.stringify(d)))},setTimeout:()=>1,clearTimeout(){},clearInterval(){},setInterval:()=>1,requestAnimationFrame:fn=>fn(),confirm:()=>true,Audio:class{constructor(src){this.src=src;this.paused=true;stats.audios.push(this)}play(){this.paused=false;return Promise.resolve()}pause(){this.paused=true}},STARTER_ASSETS:new Proxy({},{get:(_,k)=>'data:image/png;base64,'+Buffer.from(String(k)).toString('base64')})};vm.createContext(ctx);
- vm.runInContext(fs.readFileSync('game.js','utf8'),ctx);const source=fs.readFileSync('editor.js','utf8');
+ const document={compatMode:'CSS1Compat',head:new Node('head'),querySelector:s=>nodes[s]||nodes['#root'].querySelector(s),createElement:t=>new Node(t),body:new Node('body'),documentElement:new Node('html')};
+ const ctx={document,window,console,Event,location:{origin:'https://example.com'},parent:{postMessage:d=>posts.push(JSON.parse(JSON.stringify(d)))},setTimeout:()=>1,clearTimeout(){},clearInterval(){},setInterval:()=>1,requestAnimationFrame:fn=>fn(),confirm:()=>true,Audio:class{constructor(src){this.src=src;this.paused=true;stats.audios.push(this)}play(){this.paused=false;return Promise.resolve()}pause(){this.paused=true}},STARTER_ASSETS:new Proxy({},{get:(_,k)=>'data:image/png;base64,'+Buffer.from(String(k)).toString('base64')})};vm.createContext(ctx);
+ for(const file of ['vendor/katex.min.js','vendor/katex-styles.js','math.js','game.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);const source=fs.readFileSync('editor.js','utf8');
  if(fullEditor)vm.runInContext(source,ctx);else{vm.runInContext(source.slice(0,source.indexOf('let project=')),ctx);vm.runInContext(`var p=defaultProject();var runtime=pizzeriaRuntime(p,${JSON.stringify(mode)},${editing});`,ctx)}
  const click=text=>{const b=all(nodes['#root']).find(n=>n.tagName==='button'&&!n.disabled&&(n.textContent===text||n.children.some(c=>c.tagName==='strong'&&c.textContent===text)));assert.ok(b,'Button exists: '+text);b.onclick()};
  return {ctx,nodes,all,click,window,posts,speech,stats,body:document.body,state:()=>vm.runInContext('runtime.getState()',ctx),run:s=>vm.runInContext(s,ctx)};
@@ -52,3 +54,189 @@ const fontLarge=parseFloat(fitLabel.style.fontSize);fitLabel.clientWidth=24;fitL
 console.log('PASS: measured label fitting for narrow/wide and short/tall cells, font recovery after resize, hidden previews, observer cleanup and no premature product copies.');
 
 const exportedCSS=g.run("html(defaultProject(),'PREP',false,true)").match(/<style>([\s\S]*?)<\/style>/)[1];assert.ok(/(?:^|})\.ingredient\{/.test(exportedCSS),'Export keeps ingredient cell selector');assert.ok(/(?:^|})\.ingredient-label\{/.test(exportedCSS),'Export keeps visible label selector');assert.ok(!/\.tray\.ingredient/.test(exportedCSS),'Removing editor CSS does not concatenate selectors');assert.ok(!/\.editable/.test(exportedCSS),'Export removes complete editor-only rules');assert.ok(!/cqw|cqh|container-type:size/.test(exportedCSS));console.log('PASS: standalone CSS retains ingredient cells and labels after complete editor-rule removal.');
+
+const returnLabel='Вернуться в меню';
+const win=harness(false,'READY');
+win.click('Отдать заказ');
+assert.ok(win.state().score>0);
+for(const game of [win,l]){
+ game.click(returnLabel);
+ assert.equal(game.state().stage,'MENU');
+ assert.equal(game.nodes['#root'].querySelectorAll('.recipe-button').length,6);
+ assert.equal(game.state().lives,3);
+ assert.equal(game.state().order,0);
+ assert.equal(game.state().score,0);
+ assert.equal(game.state().bonus,0);
+ assert.equal(game.state().done.length,0);
+ game.click('Маргарита');
+ assert.equal(game.state().recipe,'Маргарита');
+ game.click('Принять заказ');game.click('Тесто');game.click('5');
+ assert.equal(game.state().stage,'PREP');
+}
+assert.equal(g.state().stage,'TITLE','Replay still uses the title when enabled');
+for(const stage of ['WIN','LOSE']){
+ const one=harness();
+ one.run(`p.recipes=p.recipes.slice(0,1);runtime=pizzeriaRuntime(p,'${stage}')`);
+ assert.ok(!one.nodes['#root'].textContent.includes(returnLabel));
+ one.click('Сыграть снова');assert.equal(one.state().stage,'TITLE');
+}
+const timed=harness();
+timed.run("var fire;setInterval=fn=>{fire=fn;return 1};p.titleEnabled=false;p.gameplay.timer=true;p.gameplay.seconds=1;runtime=pizzeriaRuntime(p,'MENU')");
+timed.click('Грибная');timed.click('Рецепт');timed.run('fire()');
+assert.equal(timed.state().stage,'LOSE');
+assert.equal(timed.state().recipeOpen,false);
+timed.click(returnLabel);timed.click('Комбо');
+assert.ok(timed.nodes['#root'].textContent.includes('0:01'));
+console.log('PASS: direct menu return after winning, losing and timeout, new recipe and reset progress, single-recipe replay.');
+
+const sizes=harness(false,'TITLE',true);
+const settings=sizes.nodes['#settings'],frame=sizes.nodes['#game'];
+for(const [tab,key,percent] of [[1,'title',65],[6,'task',140],[10,'win',85],[10,'lose',125]]){
+ sizes.run(`tab=${tab};panel();preview()`);
+ const range=settings.querySelectorAll('input').find(n=>n.id===key+'Scale');
+ assert.equal(range.type,'range');assert.equal(Number(range.value),100);
+ const historySize=sizes.run('history.length');
+ const visibleCard=new Node('div');
+ frame.contentDocument={querySelector:selector=>selector==='[data-screen="'+key+'"]'?visibleCard:null};
+ const initialHTML=frame.srcdoc;
+ range.value='95';range.dispatch('input');
+ assert.equal(Number(visibleCard.style['--scale']),.95);
+ assert.equal(frame.srcdoc,initialHTML,'Live resize keeps the iframe in place');
+ range.value=String(percent);range.dispatch('input');range.dispatch('change');
+ assert.equal(sizes.run('history.length'),historySize+1);
+ assert.ok(frame.srcdoc.includes(',"'+key.toUpperCase()+'",true);'));
+ assert.ok(frame.srcdoc.includes('"'+key+'Scale":'+percent));
+ assert.ok(settings.textContent.includes(percent+' %'));
+}
+sizes.nodes['#undo'].click();assert.equal(sizes.run('project.style.loseScale'),100);
+sizes.nodes['#redo'].click();assert.equal(sizes.run('project.style.loseScale'),125);
+sizes.run("project=migrateProject(JSON.parse(JSON.stringify(project)))");
+for(const [key,scale] of Object.entries({title:.65,task:1.4,win:.85,lose:1.25})){
+ for(const compact of [false,true]){
+  const gameHTML=sizes.run(`html(runtimeProject(project),'${key.toUpperCase()}',false,${compact})`);
+  const exported=sizes.run('{'+gameHTML.match(/<script>([\s\S]*?)<\/script>/)[1]+'}');
+  const card=sizes.all(sizes.nodes['#root']).find(n=>n.dataset.screen===key);
+  assert.equal(Number(card.style['--scale']),scale);
+  if(['win','lose'].includes(key)){
+   sizes.click(returnLabel);assert.equal(exported.getState().stage,'MENU');
+  }
+  exported.destroy();
+ }
+}
+sizes.run("var old=defaultProject();old.editorVersion='1.2.2';old.recipes.length=1;delete old.style.titleScale;old=migrateProject(old)");
+assert.equal(sizes.run('old.style.titleScale'),100);
+assert.equal(sizes.run('old.recipes.length'),1);
+console.log('PASS: four independent size sliders, undo/redo, migration, JSON round trip and normal/compact game exports.');
+
+const math=harness();
+math.ctx.formula=String.raw`π × √9 ≤ x² ÷ ½ | $\frac{1}{2}$ | <math><mi>x</mi></math>`;
+math.run("Object.assign(p.tasks[0],{type:'input',question:formula,accepted:['1,5'],normalize:true});runtime=pizzeriaRuntime(p,'TASK',false,PizzaMath.prepare(p))");
+const question=math.nodes['#root'].querySelector('h2');
+assert.ok(question.innerHTML.includes('<mfrac>'));
+assert.ok(question.innerHTML.includes('&lt;math&gt;'));
+assert.ok(!question.innerHTML.includes('<math><mi>x'));
+function submit(value){
+ math.nodes['#root'].querySelector('input').value=value;
+ math.click('Проверить');
+ return math.state().stage;
+}
+assert.equal(submit('15'),'TASK');
+assert.equal(submit('3/2'),'TASK');
+assert.equal(submit('1.5'),'PREP');
+math.run("p.tasks[0].normalize=false;runtime=pizzeriaRuntime(p,'TASK')");
+assert.equal(submit('1.5'),'TASK');
+assert.equal(submit('1,5'),'PREP');
+math.run("Object.assign(p.tasks[0],{accepted:['Ёж спит.'],normalize:true});runtime=pizzeriaRuntime(p,'TASK')");
+assert.equal(submit('  еж    спит! '),'PREP');
+console.log('PASS: rendered math and escaped markup, decimal separators, exact input and ordinary text normalization.');
+
+const author=harness(false,'TITLE',true);
+const formulas=author.run('PizzaMath');
+assert.equal(formulas.templates.length,45);
+assert.equal(new Set(formulas.templates.map(t=>t.section)).size,11);
+for(const {tex} of formulas.templates){
+ for(const mark of ['','$','$$']){
+  const result=formulas.render(mark+tex+mark);
+  assert.ok(result&&!result.invalid,tex);
+  assert.ok(result.html.includes('<math '),tex);
+  assert.ok(result.html.includes('class="katex-html"'),tex);
+  assert.equal(result.html.includes('class="katex-display"'),mark==='$$',tex);
+ }
+}
+const system='\\begin{cases} x+y=5 \\\\\nx-y=1 \\end{cases}';
+const quad='\\frac{-b \\pm\n\\sqrt{b^2-4ac}}{2a}';
+const bracket='\\left( \\frac{a}{b}\n\\right)';
+for(const formula of [system,quad,bracket]){
+ for(const mark of ['','$','$$']){
+  const ans=formulas.splitAnswers(mark+formula+mark+'\n$4$');
+  assert.equal(ans.length,2);
+  assert.ok(!formulas.render(ans[0]).invalid);
+ }
+}
+assert.equal(formulas.render(system).html.match(/<mtr>/g).length,2);
+assert.ok(formulas.render('$\\sqrt[3]{x}$').html.includes('<mroot>'));
+assert.ok(formulas.render('$\\frac{3}$').invalid);
+assert.equal(formulas.render('Сколько будет 2 + 3?'),null);
+assert.ok(!formulas.render('Тест <img> $x^2$').html.includes('<img>'));
+assert.ok(!formulas.render('$\\href{https://example.com}{x}$').html.includes('href='));
+const mixed=formulas.render('Сравните $x^2$ и $x_1$. Затем $$\\frac{a}{b}$$');
+assert.equal(mixed.html.match(/<math /g).length,3);
+console.log('PASS: all 45 examples from 11 sections, bare, inline and display math, multiline options, invalid commands and literal HTML.');
+
+author.run('tab=6;panel();preview()');
+const panel=author.nodes['#settings'];
+const findControl=label=>all(panel).find(n=>n.attrs['aria-label']===label);
+const chooseTemplate=findControl('Шаблон формулы');
+const options=findControl('Варианты — каждый с новой строки');
+options.dispatch('focus');
+options.selectionStart=2;options.selectionEnd=3;
+chooseTemplate.value='4';chooseTemplate.onchange();
+all(panel).find(n=>n.textContent==='Вставить формулу').click();
+assert.equal(author.run('project.tasks[0].options[1]'),'$\\frac{3}{4}$');
+assert.ok(author.nodes['#game'].srcdoc.includes('data:font/woff2;base64,'));
+author.nodes['#undo'].click();
+assert.equal(author.run('project.tasks[0].options[1]'),'5');
+author.nodes['#redo'].click();
+assert.equal(author.run('project.tasks[0].options[1]'),'$\\frac{3}{4}$');
+author.ctx.allMath=formulas.templates.map(t=>'$$'+t.tex+'$$').join('\n');
+author.run("project.tasks[0].question=allMath;project.tasks[0].explanation='$x^2$';project.gameplay.explain=true;project.tasks[0].shuffle=false;project=migrateProject(JSON.parse(JSON.stringify(project)))");
+for(const [editing,compact] of [[true,true],[false,false],[false,true]]){
+ const out=author.run('html(runtimeProject(project),"TASK",'+editing+','+compact+')');
+ assert.equal(out.match(/data:font\/woff2;base64,/g).length,20);
+ assert.ok(!out.includes('url(fonts/')&&!out.includes('<script src='));
+ const embedded=author.run('embed('+JSON.stringify(out)+')');
+ assert.ok(embedded.includes('data:font/woff2;base64,'));
+ const standalone=harness();
+ const runtime=standalone.run('{'+out.match(/<script>([\s\S]*?)<\/script>/)[1]+'}');
+ const root=standalone.nodes['#root'];
+ assert.equal(root.querySelector('h2').innerHTML.match(/<math /g).length,45);
+ const answers=root.querySelectorAll('.answer-button');
+ assert.ok(answers[1].innerHTML.includes('<mfrac>'));
+ answers[0].click();
+ assert.ok(root.querySelector('.feedback').querySelectorAll('span')[1].innerHTML.includes('<msup>'));
+ answers[1].click();assert.equal(runtime.getState().stage,'PREP');
+ runtime.destroy();
+}
+console.log('PASS: formula insertion, undo/redo, persistence, offline preview and exports, answers, feedback and Genially code.');
+for(const type of ['oral','order','multiple','input']){
+ author.ctx.taskType=type;
+ author.ctx.systemText='$$'+system+'$$';
+ author.run("Object.assign(project.tasks[0],{type:taskType,question:'$x^2$',options:['$x_1$','$x_2$'],correct:[0],reference:systemText,accepted:['$x^2$']})");
+ const standalone=harness(),out=author.run("html(runtimeProject(project),'TASK',false,true)");
+ const runtime=standalone.run('{'+out.match(/<script>([\s\S]*?)<\/script>/)[1]+'}');
+ const root=standalone.nodes['#root'];
+ if(type==='oral'){
+  standalone.click('Показать ответ');
+  assert.ok(all(root).some(n=>n.innerHTML?.includes('<mtable ')));
+ }else if(type==='order'){
+  root.querySelector('.sortrow').children[2].click();
+  assert.ok(root.querySelector('.sortrow').children[0].innerHTML.includes('<msub>'));
+ }else{
+  if(type==='input')root.querySelector('input').value='x^2';
+  else root.querySelector('.answer-button').click();
+  standalone.click('Проверить');
+  assert.equal(runtime.getState().stage,'PREP');
+ }
+ runtime.destroy();
+}
+console.log('PASS: formula answers in oral, ordering, multiple-choice and free-text tasks.');
