@@ -16,7 +16,7 @@ function harness(editing=false,mode='TITLE',fullEditor=false,indexedDB){
  const speech=[],posts=[],stats={tones:0,audios:[],observers:[],events:{}},window={indexedDB,innerWidth:1200,addEventListener(name,fn){(stats.events[name]??=[]).push(fn)},removeEventListener(name,fn){stats.events[name]=(stats.events[name]||[]).filter(f=>f!==fn)},ResizeObserver:class{constructor(fn){this.fn=fn;this.targets=[];stats.observers.push(this)}observe(n){this.targets.push(n)}disconnect(){this.targets=[]}},speechSynthesis:{cancel(){},getVoices(){return [{lang:'ru-RU',voiceURI:'ru-test',name:'Russian',localService:true}]},speak(s){speech.push(s.text)}},SpeechSynthesisUtterance:class{constructor(text){this.text=text}},AudioContext:class{constructor(){this.currentTime=0;this.destination={}}resume(){return Promise.resolve()}close(){}createOscillator(){stats.tones++;return {frequency:{},connect(){},start(){},stop(){}}}createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}}};
  const document={compatMode:'CSS1Compat',head:new Node('head'),querySelector:s=>nodes[s]||nodes['#root'].querySelector(s),createElement:t=>new Node(t),body:new Node('body'),documentElement:new Node('html')};
  const ctx={document,window,console,Event,location:{origin:'https://example.com'},parent:{postMessage:d=>posts.push(JSON.parse(JSON.stringify(d)))},setTimeout:()=>1,clearTimeout(){},clearInterval(){},setInterval:()=>1,requestAnimationFrame:fn=>fn(),confirm:()=>assert.fail("Unexpected browser confirmation"),Audio:class{constructor(src){this.src=src;this.paused=true;stats.audios.push(this)}play(){this.paused=false;return Promise.resolve()}pause(){this.paused=true}},STARTER_ASSETS:new Proxy({},{get:(_,k)=>'data:image/png;base64,'+Buffer.from(String(k)).toString('base64')})};vm.createContext(ctx);
- for(const file of ['vendor/katex.min.js','vendor/katex-styles.js','math.js','game.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);const source=fs.readFileSync('editor.js','utf8');
+ for(const file of ['vendor/katex.min.js','vendor/katex-styles.js','math.js','menus.js','languages.js','vendor/game-fonts.js','game.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);const source=fs.readFileSync('editor.js','utf8');
  if(fullEditor)vm.runInContext(source,ctx);else{vm.runInContext(source.slice(0,source.indexOf('let project=')),ctx);vm.runInContext(`var p=defaultProject();var runtime=pizzeriaRuntime(p,${JSON.stringify(mode)},${editing});`,ctx)}
  const click=text=>{const b=all(nodes['#root']).find(n=>n.tagName==='button'&&!n.disabled&&(n.textContent===text||n.children.some(c=>c.tagName==='strong'&&c.textContent===text)));assert.ok(b,'Button exists: '+text);b.onclick()};
  return {ctx,nodes,all,click,window,posts,speech,stats,body:document.body,state:()=>vm.runInContext('runtime.getState()',ctx),run:s=>vm.runInContext(s,ctx)};
@@ -27,7 +27,7 @@ g.click('Сыр');g.click('Показать ответ');g.click('Верно');g
 g.click('Проверить');g.click('Грибы');const input=g.all(g.nodes['#root']).find(n=>n.tagName==='input');input.value=' 9 ';g.click('Проверить');g.click('Оливки');g.click('8');assert.equal(g.state().stage,'READY');g.click('Отдать заказ');assert.equal(g.state().stage,'WIN');assert.equal(g.state().lives,2);assert.ok(g.state().score>0);assert.ok(g.stats.tones>0);g.click('Сыграть снова');assert.equal(g.state().lives,3);
 const l=harness();l.click('Играть');l.click('Комбо');l.click('Принять заказ');l.click('Тесто');for(let i=0;i<3;i++)l.click('4');assert.equal(l.state().stage,'LOSE');assert.equal(l.state().lives,0);
 const menu=harness();menu.click('Играть');menu.click('Маргарита');assert.equal(menu.state().recipe,'Маргарита');assert.ok(menu.nodes['#root'].textContent.includes('Помидоры'));assert.ok(!menu.nodes['#root'].textContent.includes('Пепперони'));assert.ok(menu.speech[0].includes('Маргарита'));
-const multi=harness();multi.run("p.orders.push(JSON.parse(JSON.stringify(p.orders[0])));runtime=pizzeriaRuntime(p,'READY');");multi.click('Отдать заказ');assert.equal(multi.state().stage,'CUSTOMER');assert.equal(multi.state().order,1);
+const multi=harness();multi.run("p.orders.push(JSON.parse(JSON.stringify(p.orders[0])));runtime=pizzeriaRuntime(p,'READY');");multi.click('Отдать заказ');assert.equal(multi.state().stage,'MENU');assert.equal(multi.state().order,1);multi.click('Маргарита');assert.equal(multi.state().stage,'CUSTOMER');
 const layout=harness(true,'PREP');const topping=layout.nodes['#root'].querySelector('.topping');assert.ok(topping,'All toppings visible for authoring');assert.ok(topping.querySelector('.se'),'Visible resize handle');topping.dispatch('pointerdown',{clientX:100,clientY:100,pointerId:1,button:0});topping.dispatch('pointermove',{clientX:160,clientY:140,pointerId:1});topping.dispatch('pointerup',{pointerId:1});assert.ok(layout.posts.at(-1).key.startsWith('topping:'));assert.notEqual(layout.posts.at(-1).value.x,7);
 const client=harness(true,'CUSTOMER'),sprite=client.nodes['#root'].querySelector('.customer');sprite.dispatch('pointerdown',{clientX:100,clientY:100,pointerId:1,button:0});sprite.dispatch('pointermove',{clientX:100,clientY:280,pointerId:1});sprite.dispatch('pointerup',{pointerId:1});assert.ok(client.posts.at(-1).value.y>30,'Customer can move down past former bounds');const before=client.posts.at(-1).value.w;sprite.dispatch('pointerdown',{target:sprite.querySelector('.se'),clientX:100,clientY:100,pointerId:2,button:0});sprite.dispatch('pointermove',{clientX:160,clientY:140,pointerId:2});sprite.dispatch('pointerup',{pointerId:2});assert.ok(client.posts.at(-1).value.w>before,'Explicit handle resizes customer');
 const source=fs.readFileSync('editor.js','utf8');g.run("var types={single:'single',multiple:'multiple',oral:'oral',order:'order',input:'input'}");g.run(source.slice(source.indexOf('function validate(p)'),source.indexOf('function canRun()')));assert.equal(g.run('validate(p).length'),0);g.run("p.recipes[0].steps.push('missing')");assert.ok(g.run('validate(p).length')>0);g.run(source.slice(source.indexOf('function safeJson'),source.indexOf('function preview')));assert.ok(!g.run("safeJson({title:'</script><script>alert(1)</script>'})").includes('</script>'));
@@ -194,14 +194,14 @@ options.dispatch('focus');
 options.selectionStart=2;options.selectionEnd=3;
 chooseTemplate.value='4';chooseTemplate.onchange();
 all(panel).find(n=>n.textContent==='Вставить формулу').click();
-assert.equal(author.run('project.tasks[0].options[1]'),'$\\frac{3}{4}$');
+assert.equal(author.run('selectedTask(project,project.recipes[0],project.ingredients[0]).options[1]'),'$\\frac{3}{4}$');
 assert.ok(author.nodes['#game'].srcdoc.includes('data:font/woff2;base64,'));
 author.nodes['#undo'].click();
-assert.equal(author.run('project.tasks[0].options[1]'),'5');
+assert.equal(author.run('selectedTask(project,project.recipes[0],project.ingredients[0]).options[1]'),'5');
 author.nodes['#redo'].click();
-assert.equal(author.run('project.tasks[0].options[1]'),'$\\frac{3}{4}$');
+assert.equal(author.run('selectedTask(project,project.recipes[0],project.ingredients[0]).options[1]'),'$\\frac{3}{4}$');
 author.ctx.allMath=formulas.templates.map(t=>'$$'+t.tex+'$$').join('\n');
-author.run("project.tasks[0].question=allMath;project.tasks[0].explanation='$x^2$';project.gameplay.explain=true;project.tasks[0].shuffle=false;project=migrateProject(JSON.parse(JSON.stringify(project)))");
+author.run("project.tasks[0]=clone(project.recipes[0].tasks[0]);project.tasks[0].id=project.ingredients[0].taskId;project.recipes[0].tasks=[];project.tasks[0].question=allMath;project.tasks[0].explanation='$x^2$';project.gameplay.explain=true;project.tasks[0].shuffle=false;project=migrateProject(JSON.parse(JSON.stringify(project)))");
 for(const [editing,compact] of [[true,true],[false,false],[false,true]]){
  const out=author.run('html(runtimeProject(project),"TASK",'+editing+','+compact+')');
  assert.equal(out.match(/data:font\/woff2;base64,/g).length,20);
@@ -308,3 +308,144 @@ buttonIn(fresh.body,'Удалить').click();
 assert.equal(fresh.run('project.recipes.length'),5);
 assert.ok(!/\bconfirm\s*\(/.test(source));
 console.log('PASS: first launch, resume, Escape, new project, undo, autosave on exit and in-editor deletion dialogs.');
+
+const kitchen=harness(false,'TITLE',true);
+const panel15=kitchen.nodes['#settings'];
+const field15=label=>all(panel15).find(n=>n.attrs['aria-label']===label);
+function choose15(label,value){
+ const select=field15(label);assert.ok(select,label);
+ select.value=value;select.onchange();
+}
+function edit15(label,value){
+ const input=field15(label);assert.ok(input,label);input.value=value;input.dispatch('input');
+}
+function export15(stage='MENU',compact=true){
+ const out=kitchen.run("html(runtimeProject(project),'"+stage+"',false,"+compact+")");
+ const app=harness();
+ app.ctx.gameCode=out;
+ const runtime=app.run('{'+out.match(/<script>([\s\S]*?)<\/script>/)[1]+'}');
+ return {app,runtime,root:app.nodes['#root'],out};
+}
+const page=fs.readFileSync('index.html','utf8');
+assert.ok(!/ГОТОВО К УРОКУ|Код для Genially|id="code"|exportcard/.test(page));
+assert.ok(page.includes('id="copy"'));
+assert.equal(field15('Меню').children.length,5);
+assert.ok(field15('Шрифт игры').children.length>=20);
+for(const kind of ['pizza','soup','salad','dessert','shake']){
+ choose15('Меню',kind);
+ assert.equal(kitchen.run('project.dish'),kind);
+ assert.equal(kitchen.run('validate(project).length'),0);
+ assert.ok(kitchen.run('project.recipes.every(r=>r.image&&r.steps.every(id=>project.ingredients.find(i=>i.id===id).image))'));
+ assert.ok(kitchen.run('(()=>{const q=project.recipes.flatMap(r=>r.steps.map(id=>selectedTask(project,r,project.ingredients.find(i=>i.id===id)).question));return q.length===new Set(q).size})()'),'Unique questions for '+kind);
+ if(kind==='pizza')continue;
+ const {app,runtime,root,out}=export15();
+ assert.ok(!out.includes('"menus":'));
+ const recipes=kitchen.run('project.recipes');
+ for(const recipe of recipes){
+  app.click(recipe.name);app.click('Принять заказ');
+  for(const step of recipe.steps){
+   const ing=kitchen.run('project.ingredients').find(i=>i.id===step);
+   const q=recipe.tasks.find(t=>t.ingredientId===step)||kitchen.run('project.tasks').find(t=>t.id===ing.taskId);
+   app.click(ing.name);
+   assert.equal(root.querySelector('.taskcard').querySelector('h2').textContent,q.question);
+   app.click(q.options[q.correct[0]]);
+  }
+  assert.equal(runtime.getState().stage,'READY');
+  app.click('Отдать заказ');app.click(returnLabel);
+  const completed=root.querySelectorAll('.recipe-button').find(b=>b.querySelector('strong').textContent===recipe.name);
+  assert.ok(completed.disabled&&completed.textContent.includes('Заказ выполнен'));
+  completed.onclick();assert.equal(runtime.getState().stage,'MENU');
+ }
+ assert.ok(root.querySelectorAll('.recipe-button').every(b=>b.disabled));
+ app.click('Сыграть снова');app.click('Играть');
+ assert.ok(root.querySelectorAll('.recipe-button').every(b=>!b.disabled));
+ runtime.destroy();
+}
+console.log('PASS: five menu presets, independent questions, all eight new recipes, completed locks and replay.');
+choose15('Меню','pizza');
+kitchen.run("tab=6;panel()");
+choose15('Пицца','combo');choose15('Ингредиент','dough');
+edit15('Вопрос','Мой первый вопрос');
+choose15('Пицца','margherita');
+assert.notEqual(field15('Вопрос').value,'Мой первый вопрос');
+edit15('Вопрос','Мой второй вопрос');
+choose15('Пицца','combo');assert.equal(field15('Вопрос').value,'Мой первый вопрос');
+kitchen.run("tab=0;panel()");
+choose15('Меню','salad');kitchen.run("project=migrateProject(JSON.parse(JSON.stringify(project)));panel()");
+choose15('Меню','pizza');
+for(const [recipe,question15] of [['Комбо','Мой первый вопрос'],['Маргарита','Мой второй вопрос']]){
+ const {app,root}=export15('MENU',false);
+ app.click(recipe);app.click('Принять заказ');app.click('Тесто');
+ assert.equal(root.querySelector('h2').textContent,question15);
+}
+const lock=harness(false,'READY');
+lock.click('Отдать заказ');lock.click(returnLabel);lock.click('Назад');
+const hotspot=lock.nodes['#root'].querySelectorAll('.menu-hotspot').find(b=>b.textContent==='Комбо');
+assert.equal(hotspot.disabled,true);hotspot.onclick();assert.equal(lock.state().stage,'TITLE');
+lock.click('Играть');lock.click('Маргарита');lock.click('Принять заказ');lock.click('Тесто');
+for(let n=0;n<3;n++)lock.click('4');
+lock.click(returnLabel);assert.ok(lock.nodes['#root'].querySelector('.recipe-button').disabled);
+console.log('PASS: different tasks for shared ingredients survive JSON and category changes. No reopening via the title or after losing.');
+for(const lang of kitchen.run('Object.keys(GAME_LANGUAGES)')){
+ choose15('Язык игры',lang);
+ const labels=kitchen.run('gameStrings(project.language)');
+ assert.ok(labels.length===36&&labels.every(Boolean));
+ const {app,root,runtime}=export15('TITLE');
+ assert.equal(app.ctx.document.documentElement.lang,lang);
+ assert.equal(app.ctx.document.documentElement.dir,['he','ar','fa'].includes(lang)?'rtl':'ltr');
+ app.click(labels[0]);assert.equal(root.querySelector('h2').textContent,labels[15]);
+ root.querySelector('.recipe-button').click();app.click(labels[1]);
+ const ing=root.querySelector('.ingredient');if(lang!=='ru')assert.notEqual(ing.textContent,'Тесто');
+ ing.click();assert.equal(root.querySelector('h2').textContent,'Мой первый вопрос');
+ runtime.destroy();
+}
+choose15('Язык игры','ru');choose15('Шрифт игры','Nunito');
+assert.ok(export15().out.includes('font-family:"Nunito"'));
+for(const [tab,id] of [[0,'titleText'],[0,'descriptionText'],[10,'winText'],[10,'loseText']]){
+ kitchen.run('tab='+tab+';panel()');
+ const slider=all(panel15).find(n=>n.id===id);assert.ok(slider);slider.value='135';slider.dispatch('input');slider.dispatch('change');
+ assert.equal(kitchen.run('project.style.'+id),135);
+}
+for(const [stage,key] of [['TITLE','titleText'],['WIN','winText'],['LOSE','loseText']]){
+ const {root}=export15(stage);const card=root.querySelector(stage==='TITLE'?'.titlecard':'.final');
+ assert.equal(card.style['--'+key],1.35);
+ if(stage==='TITLE')assert.equal(card.style['--descriptionText'],1.35);
+}
+const listGame=harness(true,'PREP'),slip=listGame.nodes['#root'].querySelector('.receipt');
+function dragSlip(target,x,y){
+ slip.dispatch('pointerdown',{target,clientX:0,clientY:0,pointerId:1,button:0});
+ slip.dispatch('pointermove',{clientX:x,clientY:y,pointerId:1});slip.dispatch('pointerup',{pointerId:1});
+ return listGame.posts.at(-1);
+}
+const moved=dragSlip(slip,-240,100);assert.equal(moved.key,'receipt');assert.equal(moved.value.x,54);
+const wider=dragSlip(slip.querySelector('.se'),48,0);assert.equal(wider.value.w,28);assert.equal(wider.value.h,47);
+const shorter=dragSlip(slip.querySelector('.se'),0,-135);assert.equal(shorter.value.h,27);
+kitchen.stats.events.message[0]({source:kitchen.nodes['#game'].contentWindow,data:shorter});
+const savedSlip=export15('PREP').root.querySelector('.receipt');
+assert.equal(savedSlip.style.left,'54%');assert.equal(savedSlip.style.width,'28%');assert.equal(savedSlip.style.height,'27%');
+assert.ok(!savedSlip.querySelector('.resize-handle'));
+console.log('PASS: 15 languages, embedded font, independent text sliders, resizable and movable ingredient list, standalone geometry.');
+kitchen.run("tab=5;panel()");
+const gallery15=panel15.querySelector('.food-library');
+gallery15.parentElement.open=true;gallery15.parentElement.dispatch('toggle');
+assert.equal(gallery15.children.length,30);
+buttonIn(gallery15,'Морковь').click();
+assert.equal(kitchen.run('project.ingredients.find(i=>i.id===selectedIngredient).image'),kitchen.run("asset('carrot')"));
+kitchen.run("tab=3;panel()");
+const dishes15=panel15.querySelector('.food-library');
+dishes15.parentElement.open=true;dishes15.parentElement.dispatch('toggle');
+assert.equal(dishes15.children.length,14);
+assert.ok(dishes15.children.every(b=>b.querySelector('img').src));
+console.log('PASS: ingredient and finished-dish galleries.');
+const actualAssets=vm.createContext({});
+for(const file of [...page.matchAll(/<script src="(starter-[^"?]+)/g)].map(m=>m[1])){
+ vm.runInContext(fs.readFileSync(file,'utf8'),actualAssets);
+}
+kitchen.ctx.STARTER_ASSETS=vm.runInContext('STARTER_ASSETS',actualAssets);
+for(const tab of [5,3]){
+ kitchen.run('tab='+tab+';panel()');
+ const collection=panel15.querySelector('.food-library');
+ collection.parentElement.open=true;collection.parentElement.dispatch('toggle');
+ for(const item of collection.children)assert.ok(item.querySelector('img').src.startsWith('data:image/'),item.textContent);
+}
+console.log('PASS: all 44 gallery pictures available from bundled files.');

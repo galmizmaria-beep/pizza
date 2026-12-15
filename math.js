@@ -64,7 +64,7 @@ const PizzaMath=(()=>{
   // Generate trusted markup afresh. Never use HTML fields supplied by imported projects.
   const strings=new Set([p.title,p.description,p.screens.winTitle,p.screens.winText,p.screens.loseTitle,p.screens.loseText]);
   for(const o of p.orders)strings.add(o.message);
-  for(const task of p.tasks){
+  for(const task of [...p.tasks,...(p.recipes||[]).flatMap(r=>r.tasks||[])]){
    strings.add(task.question);strings.add(task.explanation);strings.add(task.reference);
    for(const option of task.options||[])strings.add(option);
   }
