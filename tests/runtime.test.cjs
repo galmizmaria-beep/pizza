@@ -4,16 +4,18 @@ class Node{
  get textContent(){return this._text+this.children.map(n=>n.textContent||'').join('')}set textContent(v){this._text=String(v);this.children=[]}
  append(...x){x.forEach(n=>{n.parentElement=this;this.children.push(n)})}replaceChildren(...x){this.children=[];this._text='';this.append(...x)}remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(n=>n!==this)}
  setAttribute(k,v){this.attrs[k]=v}addEventListener(k,fn){(this.listeners[k]??=[]).push(fn)}removeEventListener(k,fn){this.listeners[k]=(this.listeners[k]||[]).filter(f=>f!==fn)}dispatch(k,e={}){(this.listeners[k]||[]).slice().forEach(fn=>fn({target:this,preventDefault(){},stopPropagation(){},...e}))}setPointerCapture(){}focus(){}click(){this.onclick?.()}
+ showModal(){this.open=true}
+ close(){this.open=false}
  setRangeText(value,start,end){this.value=this.value.slice(0,start)+value+this.value.slice(end);this.selectionStart=this.selectionEnd=start+value.length}
  dispatchEvent(e){this.dispatch(e.type,e)}
  getBoundingClientRect(){return {left:0,top:0,right:1200,bottom:675,width:1200,height:675}}querySelectorAll(s){return all(this).filter(n=>s.startsWith('.')?n.className.split(' ').includes(s.slice(1)):n.tagName===s)}querySelector(s){return this.querySelectorAll(s)[0]||null}
 }
 const all=n=>[n,...n.children.flatMap(all)];
-function harness(editing=false,mode='TITLE',fullEditor=false){
+function harness(editing=false,mode='TITLE',fullEditor=false,indexedDB){
  const nodes={'#root':new Node('div')};for(const id of ['settings','tabs','toast','code','size','screenLabel','game','test','save','load','import','download','optimize','copy','preview','undo','redo','issues'])nodes['#'+id]=new Node(id==='game'?'iframe':'div');for(const tag of ['aside','main','.frame'])nodes[tag]=new Node('div');nodes['#game'].contentWindow={};
- const speech=[],posts=[],stats={tones:0,audios:[],observers:[],events:{}},window={innerWidth:1200,addEventListener(name,fn){(stats.events[name]??=[]).push(fn)},removeEventListener(name,fn){stats.events[name]=(stats.events[name]||[]).filter(f=>f!==fn)},ResizeObserver:class{constructor(fn){this.fn=fn;this.targets=[];stats.observers.push(this)}observe(n){this.targets.push(n)}disconnect(){this.targets=[]}},speechSynthesis:{cancel(){},getVoices(){return [{lang:'ru-RU',voiceURI:'ru-test',name:'Russian',localService:true}]},speak(s){speech.push(s.text)}},SpeechSynthesisUtterance:class{constructor(text){this.text=text}},AudioContext:class{constructor(){this.currentTime=0;this.destination={}}resume(){return Promise.resolve()}close(){}createOscillator(){stats.tones++;return {frequency:{},connect(){},start(){},stop(){}}}createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}}};
+ const speech=[],posts=[],stats={tones:0,audios:[],observers:[],events:{}},window={indexedDB,innerWidth:1200,addEventListener(name,fn){(stats.events[name]??=[]).push(fn)},removeEventListener(name,fn){stats.events[name]=(stats.events[name]||[]).filter(f=>f!==fn)},ResizeObserver:class{constructor(fn){this.fn=fn;this.targets=[];stats.observers.push(this)}observe(n){this.targets.push(n)}disconnect(){this.targets=[]}},speechSynthesis:{cancel(){},getVoices(){return [{lang:'ru-RU',voiceURI:'ru-test',name:'Russian',localService:true}]},speak(s){speech.push(s.text)}},SpeechSynthesisUtterance:class{constructor(text){this.text=text}},AudioContext:class{constructor(){this.currentTime=0;this.destination={}}resume(){return Promise.resolve()}close(){}createOscillator(){stats.tones++;return {frequency:{},connect(){},start(){},stop(){}}}createGain(){return {gain:{setValueAtTime(){},linearRampToValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}}}}};
  const document={compatMode:'CSS1Compat',head:new Node('head'),querySelector:s=>nodes[s]||nodes['#root'].querySelector(s),createElement:t=>new Node(t),body:new Node('body'),documentElement:new Node('html')};
- const ctx={document,window,console,Event,location:{origin:'https://example.com'},parent:{postMessage:d=>posts.push(JSON.parse(JSON.stringify(d)))},setTimeout:()=>1,clearTimeout(){},clearInterval(){},setInterval:()=>1,requestAnimationFrame:fn=>fn(),confirm:()=>true,Audio:class{constructor(src){this.src=src;this.paused=true;stats.audios.push(this)}play(){this.paused=false;return Promise.resolve()}pause(){this.paused=true}},STARTER_ASSETS:new Proxy({},{get:(_,k)=>'data:image/png;base64,'+Buffer.from(String(k)).toString('base64')})};vm.createContext(ctx);
+ const ctx={document,window,console,Event,location:{origin:'https://example.com'},parent:{postMessage:d=>posts.push(JSON.parse(JSON.stringify(d)))},setTimeout:()=>1,clearTimeout(){},clearInterval(){},setInterval:()=>1,requestAnimationFrame:fn=>fn(),confirm:()=>assert.fail("Unexpected browser confirmation"),Audio:class{constructor(src){this.src=src;this.paused=true;stats.audios.push(this)}play(){this.paused=false;return Promise.resolve()}pause(){this.paused=true}},STARTER_ASSETS:new Proxy({},{get:(_,k)=>'data:image/png;base64,'+Buffer.from(String(k)).toString('base64')})};vm.createContext(ctx);
  for(const file of ['vendor/katex.min.js','vendor/katex-styles.js','math.js','game.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);const source=fs.readFileSync('editor.js','utf8');
  if(fullEditor)vm.runInContext(source,ctx);else{vm.runInContext(source.slice(0,source.indexOf('let project=')),ctx);vm.runInContext(`var p=defaultProject();var runtime=pizzeriaRuntime(p,${JSON.stringify(mode)},${editing});`,ctx)}
  const click=text=>{const b=all(nodes['#root']).find(n=>n.tagName==='button'&&!n.disabled&&(n.textContent===text||n.children.some(c=>c.tagName==='strong'&&c.textContent===text)));assert.ok(b,'Button exists: '+text);b.onclick()};
@@ -240,3 +242,69 @@ for(const type of ['oral','order','multiple','input']){
  runtime.destroy();
 }
 console.log('PASS: formula answers in oral, ordering, multiple-choice and free-text tasks.');
+
+function launchEditor(saved){
+ const writes=[],read={result:saved};
+ const store={
+  get(key){assert.equal(key,'autosave');return read},
+  put(project,key){assert.equal(key,'autosave');writes.push(structuredClone(project))}
+ };
+ const request={result:{transaction(name){assert.equal(name,'projects');return {objectStore:()=>store}}}};
+ const app=harness(false,'TITLE',true,{open:()=>request});
+ assert.equal(app.body.inert,true);
+ request.onsuccess();
+ assert.equal(writes.length,0);
+ read.onsuccess();
+ assert.equal(app.body.inert,false);
+ const dialog=app.body.querySelector('dialog');
+ return {app,writes,dialog};
+}
+const firstLaunch=launchEditor();
+assert.equal(firstLaunch.dialog,null);
+assert.equal(firstLaunch.writes.length,1);
+const savedDraft=firstLaunch.writes[0];
+savedDraft.title='Мой проект с дробями';
+savedDraft.editorVersion='1.4.0';
+savedDraft.tasks[0].question='$x^2$';
+for(const choice of ['Продолжить редактирование','Начать новый проект','Escape']){
+ const {app,writes,dialog}=launchEditor(structuredClone(savedDraft));
+ assert.ok(dialog.open);
+ assert.ok(dialog.textContent.includes(savedDraft.title));
+ assert.ok(dialog.textContent.includes('Последнее изменение'));
+ assert.ok(!dialog.textContent.includes('github.io'));
+ assert.deepEqual(dialog.querySelectorAll('button').map(b=>b.textContent),['Продолжить редактирование','Начать новый проект']);
+ app.stats.events.pagehide[0]();
+ assert.equal(writes.length,0,'No overwrite before choosing');
+ if(choice==='Escape')dialog.dispatch('cancel');
+ else dialog.querySelectorAll('button').find(b=>b.textContent===choice).click();
+ assert.equal(app.body.querySelector('dialog'),null);
+ if(choice==='Начать новый проект'){
+  assert.equal(app.run('project.title'),'Пиццерия знаний');
+  assert.equal(writes.length,1);
+  assert.equal(writes[0].title,'Пиццерия знаний');
+  app.nodes['#undo'].click();
+  assert.equal(writes.at(-1).title,savedDraft.title);
+ }else assert.equal(writes.length,0);
+ assert.equal(app.run('project.title'),savedDraft.title);
+ assert.equal(app.run('project.tasks[0].question'),'$x^2$');
+ assert.ok(app.nodes['#game'].srcdoc.includes(savedDraft.title));
+ app.run("change(()=>project.title='Изменено перед закрытием')");
+ app.stats.events.pagehide[0]();
+ assert.equal(writes.at(-1).title,'Изменено перед закрытием');
+ const next=launchEditor(writes.at(-1));
+ assert.ok(next.dialog.textContent.includes('Изменено перед закрытием'));
+}
+const buttonIn=(parent,label)=>parent.querySelectorAll('button').find(b=>b.textContent===label);
+const fresh=firstLaunch.app;
+buttonIn(fresh.nodes['#settings'],'Новый проект').click();
+buttonIn(fresh.body,'Продолжить редактирование').click();
+assert.equal(fresh.body.querySelector('dialog'),null);
+fresh.run('tab=3;panel()');
+buttonIn(fresh.nodes['#settings'],'Удалить').click();
+buttonIn(fresh.body,'Отмена').click();
+assert.equal(fresh.run('project.recipes.length'),6);
+buttonIn(fresh.nodes['#settings'],'Удалить').click();
+buttonIn(fresh.body,'Удалить').click();
+assert.equal(fresh.run('project.recipes.length'),5);
+assert.ok(!/\bconfirm\s*\(/.test(source));
+console.log('PASS: first launch, resume, Escape, new project, undo, autosave on exit and in-editor deletion dialogs.');

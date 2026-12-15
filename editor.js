@@ -5,7 +5,7 @@ function defaultProject(){
  const names=['Тесто','Томатный соус','Сыр','Пепперони','Грибы','Помидоры','Базилик','Оливки','Ветчина','Курица','Сладкий перец','Кукуруза','Ананас','Лук'],keys=['dough','sauce','cheese','pepperoni','mushrooms','tomato','basil','olives','ham','chicken','pepper','corn','pineapple','onion'];
  const recipes=[{id:'combo',name:'Комбо',image:asset('pizza-combo'),steps:['dough','sauce','cheese','pepperoni','mushrooms','olives']},{id:'margherita',name:'Маргарита',image:asset('pizza-margherita'),steps:['dough','sauce','cheese','tomato','basil']},{id:'pepperoni',name:'Пепперони',image:asset('pizza-pepperoni'),steps:['dough','sauce','cheese','pepperoni']},{id:'mushroom',name:'Грибная',image:asset('pizza-mushroom'),steps:['dough','sauce','cheese','mushrooms']},{id:'combo12',name:'Большое комбо',image:asset('pizza-combo12'),steps:keys.slice(0,12)},{id:'combo14',name:'Суперкомбо',image:asset('pizza-combo14'),steps:[...keys]}];
  recipes.forEach(r=>{r.voiceAudio=asset('voice-'+r.id);r.voiceText='Приготовь мне, пожалуйста, пиццу «'+r.name+'»!'});
- return {schemaVersion:1,editorVersion:'1.4.0',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),title:'Пиццерия знаний',description:'Каждый ингредиент — новое открытие. Выполни задания и приготовь самую вкусную пиццу!',titleEnabled:true,language:'ru',volume:.5,
+ return {schemaVersion:1,editorVersion:'1.4.1',createdAt:new Date().toISOString(),updatedAt:new Date().toISOString(),title:'Пиццерия знаний',description:'Каждый ингредиент — новое открытие. Выполни задания и приготовь самую вкусную пиццу!',titleEnabled:true,language:'ru',volume:.5,
  screens:{title:asset('interior'),kitchen:asset('interior'),counter:asset('counter-deep'),base:asset('dough'),menu:asset('menu'),winImage:asset('pizza-combo'),loseImage:'',winTitle:'Отличная работа, шеф!',loseTitle:'Попробуем ещё раз?',winText:'Все заказы готовы. Спасибо за вкусный урок!',loseText:'Немного практики — и всё получится.'},recipes,
  orders:[{id:'order-1',name:'Алекс',recipeId:'combo',recipe:'Комбо',requestPrefix:'Приготовь мне, пожалуйста, пиццу',message:'Приготовь мне, пожалуйста, пиццу «Комбо»!',client:asset('customer-plain'),finished:asset('pizza-combo'),steps:[...recipes[0].steps]}],
  ingredients:keys.map((id,i)=>({id,name:names[i],image:asset(id)||asset('topping-'+id),toppingImage:id==='dough'?asset('dough'):asset('topping-'+id),isBase:id==='dough',taskId:'task-'+id,placement:id==='tomato'?{x:18,y:8,w:33,h:33,rotation:0,opacity:1,z:i+3}:{x:7,y:7,w:86,h:86,rotation:0,opacity:1,z:i+3},copies:id==='tomato'?[{x:53,y:12,w:33,h:33,rotation:0,opacity:1,z:i+3},{x:12,y:42,w:33,h:33,rotation:0,opacity:1,z:i+3},{x:52,y:45,w:33,h:33,rotation:0,opacity:1,z:i+3},{x:34,y:28,w:33,h:33,rotation:0,opacity:1,z:i+3}]:[]})),
@@ -146,12 +146,12 @@ function formulaPicker(parent,fields){
 }
 function panel(){
  const s=$('#settings'),scroll=s.scrollTop;s.replaceChildren();$('#tabs').replaceChildren();const nav=el('select');nav.setAttribute('aria-label','Раздел редактора');tabs.forEach((name,i)=>{const o=el('option',(i+1)+'. '+name);o.value=i;nav.append(o)});nav.value=tab;nav.onchange=()=>{tab=Number(nav.value);testing=false;panel();$('#settings').scrollTop=0;preview()};$('#tabs').append(nav);s.append(el('h2',tabs[tab]));
- if(tab===0){field(s,'Название игры',project.title,v=>project.title=v);field(s,'Описание',project.description,v=>project.description=v,'textarea');select(s,'Язык кнопок',project.language,{ru:'Русский',en:'English',ar:'العربية (English)',he:'עברית (English)',fa:'فارسی (English)'},v=>project.language=v);field(s,'Громкость эффектов и музыки',project.volume,v=>project.volume=v,'range',{min:0,max:1,step:.05});s.append(el('p','Автосохранение включено. Скачивайте JSON для переноса проекта.','hint'));btn(s,'Новый проект',()=>{if(confirm('Сбросить текущий проект?'))change(()=>{project=defaultProject();selectedOrder=0;selectedIngredient='dough'},true)})}
+ if(tab===0){field(s,'Название игры',project.title,v=>project.title=v);field(s,'Описание',project.description,v=>project.description=v,'textarea');select(s,'Язык кнопок',project.language,{ru:'Русский',en:'English',ar:'العربية (English)',he:'עברית (English)',fa:'فارسی (English)'},v=>project.language=v);field(s,'Громкость эффектов и музыки',project.volume,v=>project.volume=v,'range',{min:0,max:1,step:.05});s.append(el('p','Автосохранение включено. Скачивайте JSON для переноса проекта.','hint'));btn(s,'Новый проект',()=>projectChoice(project))}
  if(tab===1){field(s,'Показывать титульный экран',project.titleEnabled,v=>project.titleEnabled=v,'checkbox');windowSize(s,'title','Размер окна с названием');field(s,'Название',project.title,v=>project.title=v);field(s,'Описание',project.description,v=>project.description=v,'textarea');const g=group(s,'Фон и меню');upload(g,'Фон титульного экрана',()=>project.screens.title,v=>project.screens.title=v||asset('interior'));upload(g,'Изображение меню',()=>project.screens.menu,v=>project.screens.menu=v||asset('menu'));}
- if(tab===2){select(s,'Заказ',String(selectedOrder),Object.fromEntries(project.orders.map((o,i)=>[i,(i+1)+'. '+o.name])),v=>{selectedOrder=Number(v);panel();preview()},false);const o=selectedClient();field(s,'Имя клиента',o.name,v=>o.name=v);select(s,'Пицца',o.recipeId,{custom:'Свой рецепт',...recipeOptions()},id=>setRecipe(o,id));field(s,'Начало реплики',o.requestPrefix,v=>{o.requestPrefix=v;o.message=v+' «'+o.recipe+'»!'});field(s,'Реплика клиента',o.message,v=>o.message=v,'textarea');const actions=el('div',undefined,'row');btn(actions,'+ Заказ',()=>change(()=>{const n=clone(o);n.id='order-'+Date.now();project.orders.push(n);selectedOrder=project.orders.length-1},true));if(project.orders.length>1)btn(actions,'Удалить',()=>{if(confirm('Удалить заказ?'))change(()=>{project.orders.splice(selectedOrder,1);selectedOrder=0},true)});s.append(actions);const media=group(s,'Изображения клиента и пиццы');upload(media,'Клиент / GIF',()=>o.client,v=>o.client=v||asset('customer-plain'));upload(media,'Готовая пицца',()=>o.finished,v=>o.finished=v||asset('pizza-combo'));const ingredients=group(s,'Состав заказа');project.ingredients.forEach(i=>field(ingredients,i.name,o.steps.includes(i.id),v=>{o.recipeId='custom';o.steps=v?[...o.steps,i.id]:o.steps.filter(id=>id!==i.id)},'checkbox'));transforms(group(s,'Положение и размер клиента'),'customer');}
- if(tab===3){select(s,'Редактируемая пицца',selectedRecipe,recipeOptions(),id=>{selectedRecipe=id;panel();preview()},false);const r=project.recipes.find(r=>r.id===selectedRecipe)||project.recipes[0];selectedRecipe=r.id;field(s,'Название',r.name,v=>{r.name=v;project.orders.filter(o=>o.recipeId===r.id).forEach(o=>setRecipe(o,r.id))});btn(s,'Выбрать для текущего клиента',()=>change(()=>setRecipe(selectedClient(),r.id),true),'primary');s.append(el('p','В игре меню кликабельное: выбранную пиццу заказывает клиент.','hint'));const media=group(s,'Изображение готовой пиццы');upload(media,'Пицца',()=>r.image,v=>{r.image=v||asset('pizza-combo');project.orders.filter(o=>o.recipeId===r.id).forEach(o=>setRecipe(o,r.id))});s.append(el('p',r.steps.length+' ингредиентов = '+r.steps.length+' заданий','hint'));const portions=group(s,'Дополнительные задания');select(portions,'Продукт для новой порции',selectedIngredient,Object.fromEntries(project.ingredients.filter(i=>!i.isBase).map(i=>[i.id,i.name])),v=>{selectedIngredient=v},false);btn(portions,'+ Порция с отдельным заданием',()=>addRecipePortion(r));const narration=group(s,'Озвучивание рецепта');upload(narration,'Своя запись заказа',()=>r.voiceAudio,v=>{r.voiceAudio=v;r.voiceText=(selectedClient().requestPrefix||'Приготовь мне, пожалуйста, пиццу')+' «'+r.name+'»!'},true);field(narration,'Текст записи',r.voiceText||'',v=>r.voiceText=v,'textarea');const compose=group(s,'Ингредиенты рецепта');project.ingredients.forEach(i=>field(compose,i.name,r.steps.includes(i.id),v=>{r.steps=v?[...r.steps,i.id]:r.steps.filter(id=>id!==i.id);project.orders.filter(o=>o.recipeId===r.id).forEach(o=>setRecipe(o,r.id))},'checkbox'));const acts=el('div',undefined,'row');btn(acts,'+ Пицца',()=>change(()=>{const n=clone(r);n.id='recipe-'+Date.now();n.name='Новая пицца';project.recipes.push(n);selectedRecipe=n.id},true));if(project.recipes.length>1)btn(acts,'Удалить',()=>{if(confirm('Удалить рецепт?'))change(()=>{project.recipes=project.recipes.filter(x=>x.id!==r.id);project.orders.filter(o=>o.recipeId===r.id).forEach(o=>setRecipe(o,project.recipes[0].id));selectedRecipe=project.recipes[0].id},true)});s.append(acts);}
+ if(tab===2){select(s,'Заказ',String(selectedOrder),Object.fromEntries(project.orders.map((o,i)=>[i,(i+1)+'. '+o.name])),v=>{selectedOrder=Number(v);panel();preview()},false);const o=selectedClient();field(s,'Имя клиента',o.name,v=>o.name=v);select(s,'Пицца',o.recipeId,{custom:'Свой рецепт',...recipeOptions()},id=>setRecipe(o,id));field(s,'Начало реплики',o.requestPrefix,v=>{o.requestPrefix=v;o.message=v+' «'+o.recipe+'»!'});field(s,'Реплика клиента',o.message,v=>o.message=v,'textarea');const actions=el('div',undefined,'row');btn(actions,'+ Заказ',()=>change(()=>{const n=clone(o);n.id='order-'+Date.now();project.orders.push(n);selectedOrder=project.orders.length-1},true));if(project.orders.length>1)btn(actions,'Удалить',()=>{askDelete('Удалить заказ?',()=>{project.orders.splice(selectedOrder,1);selectedOrder=0})});s.append(actions);const media=group(s,'Изображения клиента и пиццы');upload(media,'Клиент / GIF',()=>o.client,v=>o.client=v||asset('customer-plain'));upload(media,'Готовая пицца',()=>o.finished,v=>o.finished=v||asset('pizza-combo'));const ingredients=group(s,'Состав заказа');project.ingredients.forEach(i=>field(ingredients,i.name,o.steps.includes(i.id),v=>{o.recipeId='custom';o.steps=v?[...o.steps,i.id]:o.steps.filter(id=>id!==i.id)},'checkbox'));transforms(group(s,'Положение и размер клиента'),'customer');}
+ if(tab===3){select(s,'Редактируемая пицца',selectedRecipe,recipeOptions(),id=>{selectedRecipe=id;panel();preview()},false);const r=project.recipes.find(r=>r.id===selectedRecipe)||project.recipes[0];selectedRecipe=r.id;field(s,'Название',r.name,v=>{r.name=v;project.orders.filter(o=>o.recipeId===r.id).forEach(o=>setRecipe(o,r.id))});btn(s,'Выбрать для текущего клиента',()=>change(()=>setRecipe(selectedClient(),r.id),true),'primary');s.append(el('p','В игре меню кликабельное: выбранную пиццу заказывает клиент.','hint'));const media=group(s,'Изображение готовой пиццы');upload(media,'Пицца',()=>r.image,v=>{r.image=v||asset('pizza-combo');project.orders.filter(o=>o.recipeId===r.id).forEach(o=>setRecipe(o,r.id))});s.append(el('p',r.steps.length+' ингредиентов = '+r.steps.length+' заданий','hint'));const portions=group(s,'Дополнительные задания');select(portions,'Продукт для новой порции',selectedIngredient,Object.fromEntries(project.ingredients.filter(i=>!i.isBase).map(i=>[i.id,i.name])),v=>{selectedIngredient=v},false);btn(portions,'+ Порция с отдельным заданием',()=>addRecipePortion(r));const narration=group(s,'Озвучивание рецепта');upload(narration,'Своя запись заказа',()=>r.voiceAudio,v=>{r.voiceAudio=v;r.voiceText=(selectedClient().requestPrefix||'Приготовь мне, пожалуйста, пиццу')+' «'+r.name+'»!'},true);field(narration,'Текст записи',r.voiceText||'',v=>r.voiceText=v,'textarea');const compose=group(s,'Ингредиенты рецепта');project.ingredients.forEach(i=>field(compose,i.name,r.steps.includes(i.id),v=>{r.steps=v?[...r.steps,i.id]:r.steps.filter(id=>id!==i.id);project.orders.filter(o=>o.recipeId===r.id).forEach(o=>setRecipe(o,r.id))},'checkbox'));const acts=el('div',undefined,'row');btn(acts,'+ Пицца',()=>change(()=>{const n=clone(r);n.id='recipe-'+Date.now();n.name='Новая пицца';project.recipes.push(n);selectedRecipe=n.id},true));if(project.recipes.length>1)btn(acts,'Удалить',()=>{askDelete('Удалить рецепт?',()=>{project.recipes=project.recipes.filter(x=>x.id!==r.id);project.orders.filter(o=>o.recipeId===r.id).forEach(o=>setRecipe(o,project.recipes[0].id));selectedRecipe=project.recipes[0].id})});s.append(acts);}
  if(tab===4){select(s,'Заказ для раскладки',String(selectedOrder),Object.fromEntries(project.orders.map((o,i)=>[i,(i+1)+'. '+o.recipe])),v=>{selectedOrder=Number(v);panel();preview()},false);s.append(el('p','На тесте показаны все слои выбранного рецепта. Двигайте их и меняйте размер за зелёные маркеры. В игре они появятся после правильных ответов.','hint'));const o=selectedClient();select(s,'Объект',selectedObject,{counter:'Столешница',pizza:'Тесто / область сборки',tray:'Панель ингредиентов',...Object.fromEntries(o.steps.filter(id=>id!=='dough').flatMap(id=>{const i=project.ingredients.find(i=>i.id===id);return [['topping:'+id,i?.name||id],...(i?.copies||[]).map((_,n)=>['topping:'+id+':'+n,(i?.name||id)+' · копия '+(n+1)])]}))},v=>{selectedObject=v;panel();preview()},false);transforms(group(s,'Координаты и размер',true),selectedObject);const inventory=group(s,'Панель ингредиентов');field(inventory,'Число колонок',project.inventory.columns,v=>project.inventory.columns=Math.max(1,Math.min(5,Math.round(v))),'number',{min:1,max:5});field(inventory,'Квадратные ячейки',project.inventory.squareCells!==false,v=>project.inventory.squareCells=v,'checkbox');btn(inventory,'Сделать панель квадратной',()=>change(()=>{const tr=project.transform.tray;tr.w=Math.min(tr.w,78.75);tr.h=tr.w*16/9;selectedObject='tray'},true));s.append(el('p','Панель: ширина и высота меняются независимо за угловые маркеры. Квадратные ячейки подстраиваются под число колонок. Высота ниже используется, если квадратные ячейки выключены.','hint'));field(inventory,'Высота ячейки, px',project.inventory.cellHeight,v=>project.inventory.cellHeight=Math.max(60,Math.min(160,v)),'number',{min:60,max:160});const backgrounds=group(s,'Фон и пустой стол');for(const[k,title]of Object.entries({kitchen:'Фон кухни',counter:'Пустая столешница',base:'Тесто'}))upload(backgrounds,title,()=>project.screens[k],v=>project.screens[k]=v||asset(k==='kitchen'?'interior':k==='counter'?'counter-deep':'dough'));}
- if(tab===5){const i=chooseIngredient(s);if(i){field(s,'Название',i.name,v=>i.name=v);s.append(el('p','Панель выбора и слой на тесте используют разные изображения.','hint'));const media=group(s,'Картинки ингредиента',true);upload(media,'В панели (можно чашку)',()=>i.image,v=>i.image=v||asset(i.id)||asset('cheese'));upload(media,'На тесте (без посуды)',()=>i.toppingImage,v=>i.toppingImage=v||asset('topping-'+i.id));if(!i.isBase){transforms(group(s,'Раскладка на тесте'),'topping:'+i.id);btn(s,'+ Копия продукта на тесто',()=>change(()=>{i.copies=i.copies||[];i.copies.push({...clone(i.placement),x:Math.min(70,i.placement.x+5),y:Math.min(70,i.placement.y+5)});selectedObject='topping:'+i.id+':'+(i.copies.length-1)},true));if(i.copies?.length)btn(s,'Удалить последнюю копию',()=>change(()=>i.copies.pop(),true));}const actions=el('div',undefined,'row');btn(actions,'+ Ингредиент',addIngredient);btn(actions,'Удалить',()=>{if(confirm('Удалить ингредиент, задание и убрать его из рецептов?'))change(()=>{project.ingredients=project.ingredients.filter(j=>j.id!==i.id);project.tasks=project.tasks.filter(t=>t.id!==i.taskId);project.orders.forEach(o=>o.steps=o.steps.filter(id=>id!==i.id));project.recipes.forEach(r=>r.steps=r.steps.filter(id=>id!==i.id));selectedIngredient=project.ingredients[0]?.id},true)});s.append(actions)}}
+ if(tab===5){const i=chooseIngredient(s);if(i){field(s,'Название',i.name,v=>i.name=v);s.append(el('p','Панель выбора и слой на тесте используют разные изображения.','hint'));const media=group(s,'Картинки ингредиента',true);upload(media,'В панели (можно чашку)',()=>i.image,v=>i.image=v||asset(i.id)||asset('cheese'));upload(media,'На тесте (без посуды)',()=>i.toppingImage,v=>i.toppingImage=v||asset('topping-'+i.id));if(!i.isBase){transforms(group(s,'Раскладка на тесте'),'topping:'+i.id);btn(s,'+ Копия продукта на тесто',()=>change(()=>{i.copies=i.copies||[];i.copies.push({...clone(i.placement),x:Math.min(70,i.placement.x+5),y:Math.min(70,i.placement.y+5)});selectedObject='topping:'+i.id+':'+(i.copies.length-1)},true));if(i.copies?.length)btn(s,'Удалить последнюю копию',()=>change(()=>i.copies.pop(),true));}const actions=el('div',undefined,'row');btn(actions,'+ Ингредиент',addIngredient);btn(actions,'Удалить',()=>{askDelete('Удалить ингредиент, задание и убрать его из рецептов?',()=>{project.ingredients=project.ingredients.filter(j=>j.id!==i.id);project.tasks=project.tasks.filter(t=>t.id!==i.taskId);project.orders.forEach(o=>o.steps=o.steps.filter(id=>id!==i.id));project.recipes.forEach(r=>r.steps=r.steps.filter(id=>id!==i.id));selectedIngredient=project.ingredients[0]?.id})});s.append(actions)}}
  if(tab===6){const i=chooseIngredient(s),task=i&&project.tasks.find(t=>t.id===i.taskId);if(task){
   windowSize(s,'task','Размер окна задания');
   select(s,'Тип задания',task.type,types,v=>{task.type=v;previewTask=i.id});
@@ -211,7 +211,93 @@ window.addEventListener('message',e=>{
  const tr=objectGeometry(key);if(!tr)return;checkpoint();Object.assign(tr,value);selectedObject=key;invalidate();panel();persist();
 });
 window.addEventListener('resize',fitSidebar);
-async function persist(){if(!db)return;try{const tx=db.transaction('projects','readwrite');tx.objectStore('projects').put(project,'autosave');tx.onerror=()=>toast('Не удалось сохранить: скачайте JSON проекта.')}catch(e){toast('Автосохранение недоступно: скачайте JSON проекта.')}}
-function initStorage(){if(!window.indexedDB){toast('Автосохранение недоступно. Скачивайте проект вручную.');return}const req=indexedDB.open('pizzeria-editor',1);req.onupgradeneeded=()=>req.result.createObjectStore('projects');req.onerror=()=>toast('Автосохранение недоступно. Скачивайте проект вручную.');req.onsuccess=()=>{db=req.result;const r=db.transaction('projects').objectStore('projects').get('autosave');r.onsuccess=()=>{if(r.result&&confirm('Найден сохранённый проект. Продолжить редактирование?')){try{project=migrateProject(r.result);panel();preview()}catch(e){toast('Не удалось восстановить проект: '+e.message)}}else persist()}}}
+function choiceDialog({label,title,detail,first,second,onFirst,onSecond,destructive=false}){
+ const dialog=el('dialog',undefined,'editor-dialog');
+ const heading=el('h2',title),info=el('p',detail);
+ heading.id='choice-title';info.id='choice-detail';
+ dialog.setAttribute('aria-labelledby',heading.id);
+ dialog.setAttribute('aria-describedby',info.id);
+ const badge=el('div',undefined,'dialog-label');
+ if(!destructive){
+  const pizza=el('img');pizza.src=asset('pizza-combo');pizza.alt='';
+  badge.append(pizza);
+ }
+ badge.append(el('small',label));
+ dialog.append(badge,heading,info);
+ const actions=el('div',undefined,'dialog-actions');
+ function choose(action){
+  dialog.close();dialog.remove();action?.();
+ }
+ const safe=btn(actions,first,()=>choose(onFirst),destructive?'':'primary');
+ btn(actions,second,()=>choose(onSecond),destructive?'danger':'');
+ dialog.append(actions);
+ dialog.addEventListener('cancel',e=>{e.preventDefault();choose(onFirst)});
+ document.body.append(dialog);dialog.showModal();safe.focus();
+}
+function askDelete(title,remove){
+ choiceDialog({label:'Удаление',title,detail:'Действие можно отменить кнопкой ↶ в редакторе.',
+  first:'Отмена',second:'Удалить',destructive:true,onSecond:()=>change(remove,true)});
+}
+function projectChoice(saved){
+ const date=new Date(saved.updatedAt);
+ const detail=Number.isNaN(date.getTime())?'Проект сохранён в этом браузере.':
+  'Последнее изменение — '+date.toLocaleString('ru-RU',{dateStyle:'long',timeStyle:'short'});
+ choiceDialog({
+  label:'Сохранённый проект',title:String(saved.title||'').trim()||'Без названия',detail,
+  first:'Продолжить редактирование',second:'Начать новый проект',
+  onFirst:()=>{
+   if(saved===project)return;
+   try{project=migrateProject(saved);panel();preview()}
+   catch(e){toast('Не удалось восстановить проект. '+e.message)}
+  },
+  onSecond:()=>{
+   // Keep the previous project available through Undo after starting over.
+   if(saved!==project){
+    try{project=migrateProject(saved)}catch{ /* A broken draft must not prevent a fresh start. */ }
+   }
+   change(()=>{
+    project=defaultProject();tab=0;testing=false;selectedOrder=0;selectedIngredient='dough';
+    selectedRecipe='combo';selectedObject='customer';previewTask='';finalPreview='WIN';
+    $('#issues').textContent='';
+   },true);
+   persist();
+  }
+ });
+}
+function persist(){
+ clearTimeout(autosaveTimer);autosaveTimer=undefined;
+ if(!db)return;
+ try{
+  const tx=db.transaction('projects','readwrite');
+  tx.objectStore('projects').put(project,'autosave');
+  tx.onerror=()=>toast('Не удалось сохранить проект. Скачайте его в формате JSON.');
+ }catch{toast('Автосохранение недоступно. Скачайте проект в формате JSON.')}
+}
+window.addEventListener('pagehide',()=>{if(autosaveTimer)persist()});
+function initStorage(){
+ // Hold editing until we know whether the browser already has a saved project.
+ document.body.inert=true;
+ function unavailable(){
+  document.body.inert=false;
+  toast('Автосохранение недоступно. Скачивайте проект вручную.');
+ }
+ let req;
+ try{req=window.indexedDB.open('pizzeria-editor',1)}catch{unavailable();return}
+ req.onupgradeneeded=()=>req.result.createObjectStore('projects');
+ req.onerror=unavailable;
+ req.onblocked=()=>{req.onsuccess=()=>req.result.close();unavailable()};
+ req.onsuccess=()=>{
+  const storage=req.result;
+  let read;
+  try{read=storage.transaction('projects').objectStore('projects').get('autosave')}
+  catch{storage.close();unavailable();return}
+  read.onerror=()=>{storage.close();unavailable()};
+  read.onsuccess=()=>{
+   document.body.inert=false;db=storage;
+   if(read.result)projectChoice(read.result);
+   else persist();
+  };
+ };
+}
 document.head.append(el('style',PIZZA_KATEX_CSS));
 panel();preview();initStorage();
