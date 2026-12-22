@@ -62,6 +62,13 @@ function pizzeriaRuntime(p,mode='TITLE',editing=false,mathEntries=[]){
   });
  }
  function queueTrayFit(){if(destroyed||trayFitPending)return;trayFitPending=true;requestAnimationFrame(()=>{trayFitPending=false;fitTray()});}
+ function resizeGame(){
+  if(stage!=='TITLE'){queueTrayFit();return}
+  // Lay out the title once at the editor's reference width, then scale it as a unit.
+  const layout=root.querySelector('.title-layout'),width=1350;
+  layout.style.setProperty('--titleWidth',width+'px');
+  layout.style.transform='scale('+root.getBoundingClientRect().width/width+')';
+ }
  function stopTrayObserver(){trayObserver?.disconnect();trayObserver=null;}
  function transform(box,key,tr){
   box.classList.add('editable');box.dataset.object=key;box.tabIndex=0;
@@ -174,7 +181,9 @@ function pizzeriaRuntime(p,mode='TITLE',editing=false,mathEntries=[]){
    const menu=object(p.screens.menu,'menu','menu',{x:4,y:17,w:30,h:70});if(!editing&&p.recipes?.length){menu.classList.add('menu-link');if(!p.dish||p.dish==='pizza')['margherita','pepperoni','mushroom','combo'].forEach((id,n)=>{const recipe=p.recipes.find(r=>r.id===id);if(!recipe)return;const hotspot=el('button',recipe.name,'menu-hotspot slot-'+n);hotspot.setAttribute('aria-label',recipe.name);hotspot.title=locked(id)?t[26]:recipe.name;hotspot.disabled=locked(id);hotspot.onclick=e=>{e?.stopPropagation?.();startAudio();selectRecipe(recipe)};menu.append(hotspot)});menu.tabIndex=0;menu.setAttribute('role','button');menu.setAttribute('aria-label',t[15]);menu.onclick=()=>{startAudio();stage='MENU';render()};menu.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();menu.onclick()}}}root.append(menu);
    const card=sizedCard('titlecard','title');const title=p.language!=='ru'&&/^(Пиццерия|Суп|Салат|Десерт|Коктейль) знаний$/.test(p.title)?t[34]:p.title;
    const description=p.language!=='ru'&&['Каждый ингредиент — новое открытие. Выполни задания и приготовь самую вкусную пиццу!','Выполни задания и собери все ингредиенты!'].includes(p.description)?t[35]:p.description;
-   card.append(el('h1',title),el('p',description),button(t[0],()=>{stage=p.recipes?.length?'MENU':'CUSTOMER';render()},'mainbutton'));root.append(card);
+   card.append(el('h1',title),el('p',description),button(t[0],()=>{stage=p.recipes?.length?'MENU':'CUSTOMER';render()},'mainbutton'));
+   const layout=el('div',undefined,'title-layout');
+   layout.append(card);root.append(layout);resizeGame();
   }
   if(stage==='MENU')renderMenu();
   if(stage==='CUSTOMER'){
@@ -272,8 +281,8 @@ function pizzeriaRuntime(p,mode='TITLE',editing=false,mathEntries=[]){
    card.append(feedback,close);overlay.append(card);root.append(overlay);close.focus();
   }
  }
- function cleanupRuntime(){destroyed=true;stopTrayObserver();window.removeEventListener?.('resize',queueTrayFit);document.fonts?.removeEventListener?.('loadingdone',queueTrayFit);clearInterval(tick);stopNarration(false);stopEffects();if(music)music.pause();audioContext?.close?.();}
- window.addEventListener('resize',queueTrayFit);document.fonts?.addEventListener?.('loadingdone',queueTrayFit);document.fonts?.ready?.then(queueTrayFit);
+ function cleanupRuntime(){destroyed=true;stopTrayObserver();window.removeEventListener?.('resize',resizeGame);document.fonts?.removeEventListener?.('loadingdone',queueTrayFit);clearInterval(tick);stopNarration(false);stopEffects();if(music)music.pause();audioContext?.close?.();}
+ window.addEventListener('resize',resizeGame);document.fonts?.addEventListener?.('loadingdone',queueTrayFit);document.fonts?.ready?.then(queueTrayFit);
  window.addEventListener('pagehide',()=>{destroyed=true;stopTrayObserver();clearInterval(tick);stopNarration(false);stopEffects();if(music)music.pause();audioContext?.close?.()});render();return {getState:()=>({stage,lives,score,bonus,order,done:[...done],recipe:currentOrder().recipe,recipeOpen,voiceBusy,completed:[...completed]}),destroy:cleanupRuntime};
 }
 const PIZZA_CSS=`
@@ -286,14 +295,15 @@ const PIZZA_CSS=`
 *{box-sizing:border-box}body{margin:0;background:#211d18;font:16px Arial;color:#31423b}button,input{font:inherit}button{border:0;background:var(--buttonBg,#2f7f78);color:var(--buttonText,#fff);border-radius:var(--radius,14px);padding:10px var(--buttonPadding,20px);min-height:var(--buttonHeight,44px);font-size:var(--buttonSize,18px);box-shadow:var(--buttonGlow,none);cursor:pointer;transition:transform .15s}button:hover{filter:brightness(1.08)}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible{outline:3px solid #d97a45}.mainbutton{font-weight:bold}.secondary{margin:8px 6px 0 0}.answer-button{background:var(--answerBg,#fff6df);color:var(--answerText,#35483e)}.chosen{background:var(--buttonBg);color:var(--buttonText)}#root{position:absolute;width:min(100vw,177.7778vh);height:min(100vh,56.25vw);left:50%;top:50%;transform:translate(-50%,-50%);overflow:hidden;background-size:cover;background-position:center}h1{font-size:clamp(22px,4vw,60px);font-weight:700;margin:12px 0}h2{font-size:clamp(16px,2.3vw,36px);font-weight:700;margin:10px 0}p{line-height:1.5;white-space:pre-line}small{letter-spacing:1px;font-size:11px}img{object-fit:contain}.scene-object{position:absolute}.scene-object>img,.topping>img{display:block;width:100%;height:100%;pointer-events:none;object-fit:contain}.counter>img,.pizza-zone>img,.topping>img{object-fit:fill}.customer>img{object-position:center bottom}.menu-link{cursor:pointer}.menu-hotspot{position:absolute;width:38%;height:20%;padding:0;min-height:0;background:transparent;color:transparent;box-shadow:none;border-radius:12px}.menu-hotspot:hover,.menu-hotspot:focus-visible{background:#fff2;outline:3px solid #ffe09e}.menu-hotspot.slot-0{left:10%;top:38%}.menu-hotspot.slot-1{left:53%;top:38%}.menu-hotspot.slot-2{left:10%;top:61%}.menu-hotspot.slot-3{left:53%;top:61%}
 .titlecard,.taskcard,.final{overflow:auto;overflow-wrap:anywhere;max-height:calc(94% / var(--scale));overscroll-behavior:contain}
 .titlecard,.final{position:absolute;top:50%;transform:translate(-50%,-50%) scale(var(--scale));text-align:center;border-radius:24px}
-.titlecard{left:min(67%,calc(97% - 25% * var(--scale)));width:50%;padding:4%;background:#fff8e9ed;z-index:3}
+.title-layout{position:absolute;top:0;left:0;width:var(--titleWidth);aspect-ratio:16/9;transform-origin:top left;pointer-events:none;z-index:3;-webkit-text-size-adjust:none;text-size-adjust:none}
+.titlecard{left:min(67%,calc(97% - 25% * var(--scale)));width:50%;padding:4%;background:#fff8e9ed;pointer-events:auto}
 .titlecard button,.final button{max-width:100%;padding-inline:min(var(--buttonPadding),4%)}
 .customer-counter{position:absolute;left:-5%;top:78%;width:110%;height:48%;z-index:5;pointer-events:none}.customer-counter img{width:100%;height:100%;object-fit:fill}.order-pizza{float:right;width:30%;height:90px;margin:0 0 8px 8px}.speech{position:absolute;left:49%;top:22%;width:45%;max-height:67%;overflow:auto;padding:3%;background:#fff8e9ed;border-radius:25px;z-index:8}.hud{position:absolute;top:3%;left:3%;right:3%;display:flex;gap:10px;align-items:center;z-index:15;pointer-events:none}.hud>*{pointer-events:auto}.hud span{background:#fff8e9ed;color:#31423b;border-radius:12px;padding:10px 14px;font-size:clamp(10px,1.3vw,20px)}.hud-button{font-size:calc(var(--buttonSize)*.8)}.tray{position:absolute;background:transparent}.tray-content{width:100%;height:100%;min-width:0;min-height:0;display:grid;gap:6px;overflow:auto;padding:6px;align-content:start;overscroll-behavior:contain;scrollbar-width:thin;background:transparent}.tray.editable .ingredient{pointer-events:none}.ingredient{display:block;position:relative;padding:0;touch-action:none;overflow:hidden;min-width:0;min-height:0;width:100%;height:100%;font-size:calc(var(--buttonSize)*.7)}.ingredient img{display:block;position:absolute;left:7%;top:5%;width:86%;height:54%;min-width:0;min-height:0;pointer-events:none}.ingredient-label{display:block;position:absolute;left:6%;bottom:5%;width:88%;height:34%;min-width:0;min-height:0;padding:0;margin:0;overflow:hidden;overflow-wrap:anywhere;white-space:normal;line-height:1.1;text-align:center;font-size:calc(var(--buttonSize)*.7);color:inherit;pointer-events:none}.ingredient.dragging{outline:2px dashed #ffe09e;filter:brightness(1.15)}.pizza-zone.drop-target{outline:2px dashed #ffe09e}.complete{opacity:.55}.pizza-zone{border-radius:50%}.topping{position:absolute;pointer-events:none}.receipt{position:absolute;background:#fff8e9eb;border-radius:12px;pointer-events:none}
 .receipt-content{width:100%;height:100%;padding:5%;overflow:auto;overflow-wrap:anywhere;scrollbar-width:thin}
 .receipt-content p{margin:5px 0;line-height:1.28}
 .receipt-content{pointer-events:auto}
 .receipt.editable .receipt-content{pointer-events:none}
-.titlecard h1{font-size:calc(clamp(22px,4vw,60px) * var(--titleText,1))}
+.titlecard h1{font-size:calc(var(--titleWidth) * .04 * var(--titleText,1))}
 .titlecard p{font-size:calc(16px * var(--descriptionText,1))}
 .final[data-screen=win] h1{font-size:calc(clamp(22px,4vw,60px) * var(--winText,1))}
 .final[data-screen=lose] h1{font-size:calc(clamp(22px,4vw,60px) * var(--loseText,1))}

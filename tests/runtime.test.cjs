@@ -130,6 +130,40 @@ assert.equal(sizes.run('old.style.titleScale'),100);
 assert.equal(sizes.run('old.recipes.length'),1);
 console.log('PASS: four independent size sliders, undo/redo, migration, JSON round trip and normal/compact game exports.');
 
+// Use the same layout width before scaling, even when Genially resizes its iframe.
+const titleEditor=harness(false,'TITLE',true);
+titleEditor.run("project.title='';Object.assign(project.style,{descriptionText:140,titleScale:95,font:'Comic Sans MS, cursive'})");
+for(const [editing,compact] of [[true,true],[false,false],[false,true]]){
+ let html=titleEditor.run("html("+(editing?'project':'runtimeProject(project)')+",'TITLE',"+editing+","+compact+")");
+ if(!editing){
+  titleEditor.ctx.exportedTitle=html;
+  const embed=titleEditor.run('embed(exportedTitle)');
+  html=embed.match(/srcdoc="([^"]*)"/)[1].replaceAll('&quot;','"').replaceAll('&lt;','<').replaceAll('&gt;','>').replaceAll('&amp;','&');
+ }
+ assert.ok(html.includes('width:var(--titleWidth);aspect-ratio:16/9'));
+ assert.ok(html.includes('font-size:calc(16px * var(--descriptionText,1))'));
+ const app=harness(),root=app.nodes['#root'];
+ app.run('runtime.destroy()');
+ let width=editing?1350:1200;
+ root.getBoundingClientRect=()=>({width,height:width*9/16});
+ const runtime=app.run('{'+html.match(/<script>([\s\S]*?)<\/script>/)[1]+'}');
+ const layout=root.querySelector('.title-layout'),card=layout.querySelector('.titlecard');
+ assert.equal(card.style['--descriptionText'],1.4);
+ assert.equal(card.style['--scale'],.95);
+ assert.equal(layout.style.transform,'scale('+width/1350+')');
+ for(width of [1350,1200,768,1920]){
+  app.stats.events.resize.forEach(fn=>fn());
+  assert.equal(root.querySelector('.titlecard'),card);
+  assert.equal(layout.style['--titleWidth'],'1350px');
+  assert.equal(layout.style.transform,'scale('+width/1350+')');
+ }
+ app.click('Играть');assert.equal(runtime.getState().stage,'MENU');
+ app.stats.events.resize.forEach(fn=>fn());
+ app.click('Назад');assert.equal(root.querySelector('.title-layout').style.transform,'scale('+width/1350+')');
+ runtime.destroy();
+}
+console.log('PASS: stable title layout in preview and both Genially exports, resizing and menu return.');
+
 const math=harness();
 math.ctx.formula=String.raw`π × √9 ≤ x² ÷ ½ | $\frac{1}{2}$ | <math><mi>x</mi></math>`;
 math.run("Object.assign(p.tasks[0],{type:'input',question:formula,accepted:['1,5'],normalize:true});runtime=pizzeriaRuntime(p,'TASK',false,PizzaMath.prepare(p))");
