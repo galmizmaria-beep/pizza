@@ -449,3 +449,56 @@ for(const tab of [5,3]){
  for(const item of collection.children)assert.ok(item.querySelector('img').src.startsWith('data:image/'),item.textContent);
 }
 console.log('PASS: all 44 gallery pictures available from bundled files.');
+
+const rules=harness(false,'TITLE',true);
+const continueBox=()=>rules.nodes['#settings'].querySelectorAll('.checkline')
+ .find(n=>n.textContent==='Продолжать игру после неверного ответа').querySelector('input');
+rules.run("tab=6;panel()");
+assert.equal(continueBox().checked,false);
+rules.run("delete project.gameplay.continueOnWrong;project=migrateProject(project);panel()");
+assert.equal(continueBox().checked,false);
+continueBox().checked=true;continueBox().onchange();
+assert.ok(rules.nodes['#game'].srcdoc.includes('"continueOnWrong":true'));
+rules.nodes['#undo'].click();assert.equal(continueBox().checked,false);
+rules.nodes['#redo'].click();assert.equal(continueBox().checked,true);
+rules.run("project=migrateProject(JSON.parse(JSON.stringify(project)));switchMenu('soup');panel()");
+assert.equal(continueBox().checked,true);
+rules.run("switchMenu('pizza');project.gameplay.lives=7");
+for(const compact of [false,true]){
+ const out=rules.run("html(runtimeProject(project),'PREP',false,"+compact+")");
+ const game=harness(),root=game.nodes['#root'];
+ const runtime=game.run('{'+out.match(/<script>([\s\S]*?)<\/script>/)[1]+'}');
+ game.click('Тесто');game.click('4');
+ assert.equal(runtime.getState().stage,'PREP');
+ assert.equal(root.querySelector('.notice').textContent,'Неверно');
+ assert.ok(root.querySelector('.pizza-zone').children.length);
+ game.click('Томатный соус');game.click('3');game.click('Проверить');
+ game.click('Сыр');game.click('Неверно');
+ game.click('Пепперони');
+ if(root.querySelector('.sortrow').children[0].textContent==='1')root.querySelector('.sortrow').children[2].click();
+ game.click('Проверить');
+ game.click('Грибы');root.querySelector('input').value='0';game.click('Проверить');
+ game.click('Оливки');game.click('6');
+ const state=runtime.getState();
+ assert.equal(state.stage,'READY');assert.equal(state.lives,1);
+ assert.equal(state.score,0);assert.equal(state.bonus,0);
+ assert.deepEqual(Array.from(state.done),['dough','sauce','cheese','pepperoni','mushrooms','olives']);
+ game.click('Отдать заказ');assert.equal(runtime.getState().stage,'WIN');
+ runtime.destroy();
+}
+const retry=harness(false,'PREP');
+retry.click('Тесто');retry.click('4');
+assert.equal(retry.state().stage,'TASK');
+assert.equal(retry.nodes['#root'].querySelector('.lives').textContent,'♥ 2');
+retry.click('6');retry.click('5');
+assert.equal(retry.state().lives,1);assert.equal(retry.state().score,100);
+assert.equal(retry.state().bonus,1);
+const lastLife=harness(false,'PREP');
+lastLife.run("p.gameplay.continueOnWrong=true;p.gameplay.explain=true;p.tasks[0].explanation='Разбор ошибки'");
+lastLife.click('Тесто');lastLife.click('4');
+assert.equal(lastLife.nodes['#root'].querySelector('.feedback').textContent,'Неверно · Разбор ошибки');
+lastLife.click('Закрыть');lastLife.click('Томатный соус');lastLife.click('Проверить');
+lastLife.click('Закрыть');lastLife.click('Сыр');lastLife.click('Неверно');
+assert.equal(lastLife.state().stage,'LOSE');
+assert.equal(lastLife.state().done.length,2);
+console.log('PASS: retry and continue after errors, lives, explanations, all task types, editor settings and standalone exports.');

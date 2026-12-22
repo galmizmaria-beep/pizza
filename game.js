@@ -116,7 +116,7 @@ function pizzeriaRuntime(p,mode='TITLE',editing=false,mathEntries=[]){
  function selectRecipe(recipe){if(locked(recipe.id))return;const o=currentOrder(),original=p.orders[order];o.recipeId=recipe.id;o.recipe=recipe.name;o.steps=normalizeSteps(recipe.steps);o.finished=recipe.image;
  const custom=original.recipeId===recipe.id&&original.message&&original.message!==original.requestPrefix+' «'+original.recipe+'»!';
  o.message=custom?original.message:orderMessage(o,recipe.name);done=[];stage='CUSTOMER';speakOrder(o);if(editing)post({type:'pizza-recipe',orderIndex:order,recipeId:recipe.id});sound('order');render()}
- function hud(){const h=el('div',undefined,'hud');h.append(button(t[17]+' · '+(order+1)+' / '+orderList.length,()=>{recipeOpen=true;render()},'hud-button'));h.append(el('span','♥ '+lives));if(p.gameplay.points)h.append(el('span',t[10]+' '+score));if(p.gameplay.bonuses)h.append(el('span','✦ '+bonus));if(p.gameplay.timer){const clock=el('span',format(remaining));clock.id='clock';h.append(clock)}root.append(h)}
+ function hud(){const h=el('div',undefined,'hud');h.append(button(t[17]+' · '+(order+1)+' / '+orderList.length,()=>{recipeOpen=true;render()},'hud-button'));h.append(el('span','♥ '+lives,'lives'));if(p.gameplay.points)h.append(el('span',t[10]+' '+score));if(p.gameplay.bonuses)h.append(el('span','✦ '+bonus));if(p.gameplay.timer){const clock=el('span',format(remaining));clock.id='clock';h.append(clock)}root.append(h)}
  function replay(){
   completed.clear();
   restart(p.titleEnabled?'TITLE':p.recipes?.length?'MENU':'CUSTOMER');
@@ -240,8 +240,38 @@ function pizzeriaRuntime(p,mode='TITLE',editing=false,mathEntries=[]){
   }
   card.append(feedback);overlay.append(card);root.append(overlay);
  }
- function mistake(){lives--;combo=0;sound('wrong');if(lives<=0){stage='LOSE';sound('lose');render()}}
- function answer(ok,feedback){if(!ok){mistake();feedback.textContent=t[12];if(p.gameplay.explain&&task.explanation)feedback.append(el('span',' · '),el('span',task.explanation));return}combo++;if(p.gameplay.points)score+=p.gameplay.pointsPerTask*(p.gameplay.combo?Math.min(3,1+Math.floor(combo/3)):1);if(p.gameplay.bonuses)bonus++;done.push(task.ingredient);sound('correct');stage=done.length===currentOrder().steps.length?'READY':'PREP';if(stage==='READY')sound('ready');render()}
+ function mistake(){
+  lives--;combo=0;sound('wrong');
+  if(lives<=0){stage='LOSE';sound('lose');render()}
+  else root.querySelector('.lives').textContent='♥ '+lives;
+ }
+ function answer(ok,feedback){
+  if(stage!=='TASK')return;
+  const explanation=p.gameplay.explain&&task.explanation;
+  if(ok){
+   combo++;
+   if(p.gameplay.points)score+=p.gameplay.pointsPerTask*(p.gameplay.combo?Math.min(3,1+Math.floor(combo/3)):1);
+   if(p.gameplay.bonuses)bonus++;
+   sound('correct');
+  }else{
+   mistake();
+   if(stage==='LOSE')return;
+   feedback.textContent=p.gameplay.continueOnWrong?t[5]:t[12];
+   if(explanation)feedback.append(el('span',' · '),el('span',explanation));
+   if(!p.gameplay.continueOnWrong)return;
+  }
+  done.push(task.ingredient);
+  stage=done.length===currentOrder().steps.length?'READY':'PREP';
+  if(stage==='READY')sound('ready');
+  render();
+  if(!ok){
+   if(!explanation){notice(t[5]);return}
+   const overlay=el('div',undefined,'overlay'),card=sizedCard('taskcard','task');
+   const close=button(t[20],()=>overlay.remove(),'mainbutton');
+   card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');
+   card.append(feedback,close);overlay.append(card);root.append(overlay);close.focus();
+  }
+ }
  function cleanupRuntime(){destroyed=true;stopTrayObserver();window.removeEventListener?.('resize',queueTrayFit);document.fonts?.removeEventListener?.('loadingdone',queueTrayFit);clearInterval(tick);stopNarration(false);stopEffects();if(music)music.pause();audioContext?.close?.();}
  window.addEventListener('resize',queueTrayFit);document.fonts?.addEventListener?.('loadingdone',queueTrayFit);document.fonts?.ready?.then(queueTrayFit);
  window.addEventListener('pagehide',()=>{destroyed=true;stopTrayObserver();clearInterval(tick);stopNarration(false);stopEffects();if(music)music.pause();audioContext?.close?.()});render();return {getState:()=>({stage,lives,score,bonus,order,done:[...done],recipe:currentOrder().recipe,recipeOpen,voiceBusy,completed:[...completed]}),destroy:cleanupRuntime};
